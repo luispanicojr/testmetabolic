@@ -1,12 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FF385C"/>
-      <stop offset="55%" stop-color="#FF6B4A"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
+    <linearGradient id="lnutri-bg-studio" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071E17"/>
+      <stop offset="100%" stop-color="#0B1320"/>
+    </linearGradient>
+    <radialGradient id="lnutri-ambient" cx="62%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leaf-light" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#A7F3D0"/>
+    </linearGradient>
+    <linearGradient id="leaf-deep" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#10B981"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="116" fill="#111827"/>
-  <circle cx="256" cy="256" r="154" fill="none" stroke="url(#g)" stroke-width="28"/>
-  <path d="M150 264h46l28-64 46 124 34-84 22 24h36" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect width="512" height="512" rx="120" fill="url(#lnutri-bg-studio)"/>
+  <rect width="512" height="512" rx="120" fill="url(#lnutri-ambient)"/>
+
+  <!-- Haste do L em marfim limpo -->
+  <path d="M148 115v218c0 35 27 61 61 61h35" fill="none" stroke="#F8FAFC" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Lâmina superior da folha (curva botânica orgânica) -->
+  <path d="M198 374c-16-115 68-202 215-211-83 61-154 131-215 211z" fill="url(#leaf-light)"/>
+
+  <!-- Lâmina inferior da folha (nervura curva em espaço negativo que afina até a ponta) -->
+  <path d="M211 390c61-80 128-154 205-218-3 134-90 227-205 218z" fill="url(#leaf-deep)"/>
 </svg>

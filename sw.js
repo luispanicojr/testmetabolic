@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulso-fit-v1';
+const CACHE_NAME = 'lnutri-v1';
 const ASSETS = [
   './',
   './index.html',

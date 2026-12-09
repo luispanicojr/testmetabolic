@@ -1,6 +1,6 @@
 /* ==========================================================================
-   PULSO FIT — Design System Tokens
-   Tipografia Moderna + Paleta Editorial Fitness (Inspiração Mobile Instagram)
+   LNutri — Design System Tokens
+   Tipografia Moderna + Identidade Visual Nutrição & Metabolismo
    ========================================================================== */
 
 :root {
@@ -45,8 +45,10 @@
   --text-muted: #9CA3AF;       /* Metadados e placeholders */
   --text-inverse: #FFFFFF;
 
-  /* Cores de Marca & Acento */
-  --accent-primary: #FF385C;   /* Coral Vibrante — CTAs, Ciclo Alto, Anéis */
+  /* Cores de Marca & Acento (Identidade LNutri) */
+  --brand-primary: #10B981;  /* Esmeralda Nutri — Marca LNutri */
+  --brand-gradient: linear-gradient(135deg, #10B981 0%, #06B6D4 55%, #6366F1 100%);
+  --accent-primary: #FF385C;   /* Coral Vibrante — Ciclo Alto, Destaques */
   --accent-primary-soft: rgba(255, 56, 92, 0.10);
   --accent-secondary: #6366F1; /* Índigo Elétrico — Metabolismo, Treino */
   --accent-secondary-soft: rgba(99, 102, 241, 0.10);

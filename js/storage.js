@@ -4,7 +4,8 @@
 
 import { calculateMetabolicSnapshot } from './metabolic.js';
 
-const STORAGE_KEY = 'pulso_fit_state_v1';
+const STORAGE_KEY = 'lnutri_state_v1';
+const LEGACY_STORAGE_KEY = 'pulso_fit_state_v1';
 
 function formatISODate(date) {
   const y = date.getFullYear();
@@ -83,7 +84,7 @@ export function getDefaultState() {
 
 export function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) {
       const fresh = getDefaultState();
       saveState(fresh);

@@ -629,17 +629,24 @@ function renderProfileTab(todayLog, selectedDay) {
     <section class="card">
       <div class="card-header">
         <div class="card-title-group">
-          <span class="card-eyebrow">Design System</span>
-          <h2 class="card-title">Tipografia & Paleta Pulso</h2>
+          <span class="card-eyebrow">Identidade Visual</span>
+          <h2 class="card-title">Marca & Paleta LNutri</h2>
         </div>
+        <span class="brand-logo-badge" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
+            <path d="M9.2 7.2v13.6c0 2.1 1.7 3.8 3.8 3.8h2.2" stroke="#F8FAFC" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M12.4 23.4c-1-7.2 4.2-12.6 13.4-13.2-5.2 3.8-9.6 8.2-13.4 13.2z" fill="#6EE7B7"/>
+            <path d="M13.2 24.4c3.8-5 8-9.6 12.8-13.6-.2 8.4-5.6 14.2-12.8 13.6z" fill="#059669"/>
+          </svg>
+        </span>
       </div>
       <p class="list-row-sub" style="margin: 0 0 12px 0;">
-        Títulos em <strong>Plus Jakarta Sans</strong> e leitura em <strong>Inter</strong> com números tabulares.
+        <strong>LNutri</strong> une precisão metabólica e leveza orgânica com tipografia <strong>Plus Jakarta Sans</strong> + <strong>Inter</strong>.
       </p>
       <div class="swatch-row">
-        <div class="swatch"><div class="swatch-color" style="background: var(--accent-primary);"></div><span class="swatch-name">Coral</span></div>
+        <div class="swatch"><div class="swatch-color" style="background: var(--brand-primary);"></div><span class="swatch-name">Nutri</span></div>
         <div class="swatch"><div class="swatch-color" style="background: var(--accent-secondary);"></div><span class="swatch-name">Índigo</span></div>
-        <div class="swatch"><div class="swatch-color" style="background: var(--color-steps);"></div><span class="swatch-name">Esmeralda</span></div>
+        <div class="swatch"><div class="swatch-color" style="background: var(--accent-primary);"></div><span class="swatch-name">Coral</span></div>
         <div class="swatch"><div class="swatch-color" style="background: var(--color-fats);"></div><span class="swatch-name">Âmbar</span></div>
         <div class="swatch"><div class="swatch-color" style="background: var(--bg-canvas);"></div><span class="swatch-name">Canvas</span></div>
       </div>

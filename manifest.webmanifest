@@ -1,6 +1,6 @@
 {
-  "name": "Pulso Fit — Metabolismo, Ciclos & Treino",
-  "short_name": "Pulso Fit",
+  "name": "LNutri — Nutrição, Metabolismo & Treino",
+  "short_name": "LNutri",
   "description": "Calculadora metabólica (TMB & GET), impacto de passos diários, ciclo de carboidratos, dieta, treino e gráficos de evolução.",
   "start_url": "./index.html",
   "display": "standalone",
