@@ -1,0 +1,19 @@
+{
+  "name": "Pulso Fit — Metabolismo, Ciclos & Treino",
+  "short_name": "Pulso Fit",
+  "description": "Calculadora metabólica (TMB & GET), impacto de passos diários, ciclo de carboidratos, dieta, treino e gráficos de evolução.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAFAFA",
+  "theme_color": "#FAFAFA",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
