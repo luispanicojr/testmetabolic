@@ -65,6 +65,10 @@ export function getDefaultState() {
     weightKg: 78.5,
     activity: 'moderate',
     goal: 'cut',
+    weeklyLossKg: 0.5,
+    proteinPerKg: 2.1,
+    carbBias: 0.59,
+    macroCycleIntensity: 'moderate',
     stepGoal: 9000,
   };
 

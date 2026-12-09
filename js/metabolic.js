@@ -203,27 +203,59 @@ export function calculateMetabolicSnapshot(profile, dailySteps, cycleType = 'mod
   const stepsKcal = calculateStepsCalories(dailySteps, profile.weightKg);
   const get = baseGet + stepsKcal;
 
-  // Ajuste pelo objetivo
-  const baseTargetCalories = Math.round(get * goal.factor);
+  // Ajuste pelo objetivo + perda semanal em kg (1 kg ≈ 7700 kcal -> 1100 kcal/dia por kg/semana)
+  const weeklyLossKg = profile.goal === 'cut' ? Math.max(0, Number(profile.weeklyLossKg ?? 0.5)) : 0;
+  const dailyDeficitKcal = Math.round(weeklyLossKg * 1100);
+
+  let baseTargetCalories;
+  if (profile.goal === 'cut') {
+    baseTargetCalories = Math.max(1100, get - dailyDeficitKcal);
+  } else {
+    baseTargetCalories = Math.round(get * goal.factor);
+  }
 
   // Ajuste pelo dia do ciclo de carboidratos
+  const cycleIntensityMap = {
+    fixed: 0,
+    soft: 0.06,
+    moderate: 0.12,
+    intense: 0.18,
+  };
+  const cycleAmp = cycleIntensityMap[profile.macroCycleIntensity || 'moderate'] ?? 0.12;
+
+  // Preferência base de carboidratos vs gorduras nas calorias não-proteicas (padrão 0.59 = ~40% carbo / 28% gord)
+  const baseCarbBias = Math.min(0.80, Math.max(0.20, Number(profile.carbBias ?? 0.59)));
+
   const cycleAdjustments = {
-    high: { calFactor: 1.12, carbShare: 0.50, fatShare: 0.20, label: 'Dia Alto (High Carb)' },
-    moderate: { calFactor: 1.00, carbShare: 0.40, fatShare: 0.28, label: 'Dia Médio (Equilíbrio)' },
-    low: { calFactor: 0.88, carbShare: 0.24, fatShare: 0.40, label: 'Dia Baixo (Low Carb)' },
+    high: {
+      calFactor: 1 + cycleAmp,
+      carbBiasShift: cycleAmp > 0 ? 0.12 : 0,
+      label: 'Dia Alto (High Carb)',
+    },
+    moderate: {
+      calFactor: 1.0,
+      carbBiasShift: 0,
+      label: 'Dia Médio (Equilíbrio)',
+    },
+    low: {
+      calFactor: 1 - cycleAmp,
+      carbBiasShift: cycleAmp > 0 ? -0.20 : 0,
+      label: 'Dia Baixo (Low Carb)',
+    },
   };
   const cycle = cycleAdjustments[cycleType] || cycleAdjustments.moderate;
-  const targetCalories = Math.round(baseTargetCalories * cycle.calFactor);
+  const targetCalories = Math.max(1000, Math.round(baseTargetCalories * cycle.calFactor));
 
-  // Proteína fixa baseada no peso corporal
-  const proteinGrams = Math.round(profile.weightKg * goal.proteinPerKg);
+  // Proteína ajustável (g/kg) ou padrão do objetivo
+  const proteinPerKg = Math.min(3.2, Math.max(1.0, Number(profile.proteinPerKg ?? goal.proteinPerKg)));
+  const proteinGrams = Math.round(profile.weightKg * proteinPerKg);
   const proteinKcal = proteinGrams * 4;
 
-  // Calorias restantes distribuídas entre carboidratos e gorduras conforme o ciclo
-  const remainingKcal = Math.max(400, targetCalories - proteinKcal);
-  const ratioSum = cycle.carbShare + cycle.fatShare;
-  const carbKcal = Math.round(remainingKcal * (cycle.carbShare / ratioSum));
-  const fatKcal = Math.max(180, remainingKcal - carbKcal);
+  // Calorias restantes distribuídas entre carboidratos e gorduras conforme preferência + ciclo
+  const remainingKcal = Math.max(350, targetCalories - proteinKcal);
+  const effectiveCarbRatio = Math.min(0.85, Math.max(0.15, baseCarbBias + cycle.carbBiasShift));
+  const carbKcal = Math.round(remainingKcal * effectiveCarbRatio);
+  const fatKcal = Math.max(160, remainingKcal - carbKcal);
 
   const carbGrams = Math.round(carbKcal / 4);
   const fatGrams = Math.round(fatKcal / 9);
@@ -236,8 +268,12 @@ export function calculateMetabolicSnapshot(profile, dailySteps, cycleType = 'mod
     baseGet,
     stepsKcal,
     get,
+    weeklyLossKg,
+    dailyDeficitKcal,
     baseTargetCalories,
     targetCalories,
+    proteinPerKg,
+    carbBias: baseCarbBias,
     macros: {
       protein: proteinGrams,
       carbs: carbGrams,

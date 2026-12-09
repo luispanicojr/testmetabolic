@@ -186,7 +186,7 @@ function renderHomeTab(snap, todayLog, selectedDay) {
     <section class="card">
       <div class="card-header">
         <div class="card-title-group">
-          <span class="card-eyebrow">${snap.goalLabel} · ${snap.activityLabel}</span>
+          <span class="card-eyebrow">${snap.goalLabel}${snap.weeklyLossKg > 0 ? ` · -${snap.weeklyLossKg.toFixed(2).replace(/\.00$/, '')} kg/sem (-${snap.dailyDeficitKcal} kcal/dia)` : ` · ${snap.activityLabel}`}</span>
           <h2 class="card-title">Meta: ${snap.targetCalories} kcal</h2>
         </div>
         <span class="pill-badge">${snap.waterLiters}L água</span>
@@ -293,13 +293,56 @@ function renderDietTab(snap, selectedDay) {
   const highSnap = calculateMetabolicSnapshot(state.profile, getTodayLog().steps, 'high');
   const modSnap = calculateMetabolicSnapshot(state.profile, getTodayLog().steps, 'moderate');
   const lowSnap = calculateMetabolicSnapshot(state.profile, getTodayLog().steps, 'low');
+  const carbPct = Math.round(snap.carbBias * 100);
+  const fatPct = 100 - carbPct;
+  const cycleIntensity = state.profile.macroCycleIntensity || 'moderate';
 
   mainFeed.innerHTML = `
     <section class="card">
       <div class="card-header">
         <div class="card-title-group">
+          <span class="card-eyebrow">Personalização</span>
+          <h1 class="card-title">Ajustar Macronutrientes</h1>
+        </div>
+        <span class="pill-badge">${snap.targetCalories} kcal</span>
+      </div>
+
+      <div class="list-stack">
+        <div class="list-row">
+          <div class="list-row-top">
+            <span class="list-row-title">Proteína por kg</span>
+            <span class="list-row-meta">${snap.proteinPerKg.toFixed(1)} g/kg (${snap.macros.protein}g)</span>
+          </div>
+          <input id="macro-protein-slider" class="range-slider" style="margin: 6px 0 0;" type="range" min="1.2" max="3.0" step="0.1" value="${snap.proteinPerKg}" aria-label="Proteína em gramas por kg" />
+        </div>
+
+        <div class="list-row">
+          <div class="list-row-top">
+            <span class="list-row-title">Balanço Carbo / Gordura</span>
+            <span class="list-row-meta">${carbPct}% Carbo · ${fatPct}% Gord</span>
+          </div>
+          <input id="macro-carb-slider" class="range-slider" style="margin: 6px 0 0; accent-color: var(--accent-primary);" type="range" min="20" max="80" step="5" value="${carbPct}" aria-label="Proporção de carboidratos versus gorduras" />
+        </div>
+
+        <div class="field">
+          <label for="macro-cycle-intensity">Variação do Ciclo de Carboidratos</label>
+          <select id="macro-cycle-intensity">
+            <option value="fixed" ${cycleIntensity === 'fixed' ? 'selected' : ''}>Fixo (0% — macros iguais todo dia)</option>
+            <option value="soft" ${cycleIntensity === 'soft' ? 'selected' : ''}>Suave (±6% calorias entre dias)</option>
+            <option value="moderate" ${cycleIntensity === 'moderate' ? 'selected' : ''}>Moderado (±12% padrão recomendado)</option>
+            <option value="intense" ${cycleIntensity === 'intense' ? 'selected' : ''}>Intenso (±18% maior contraste)</option>
+          </select>
+        </div>
+
+        <button id="macro-reset-btn" class="btn-secondary" type="button">Restaurar padrão do objetivo</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
           <span class="card-eyebrow">Estratégia Semanal</span>
-          <h1 class="card-title">Ciclo de Carboidratos</h1>
+          <h2 class="card-title">Ciclo de Carboidratos</h2>
         </div>
         <span class="pill-badge ${selectedDay.type}">${selectedDay.badge}</span>
       </div>
@@ -353,6 +396,37 @@ function renderDietTab(snap, selectedDay) {
       </div>
     </section>
   `;
+
+  document.getElementById('macro-protein-slider').addEventListener('change', (e) => {
+    state.profile.proteinPerKg = parseFloat(e.target.value);
+    saveState(state);
+    render();
+    showToast(`Proteína ajustada para ${state.profile.proteinPerKg.toFixed(1)} g/kg`);
+  });
+
+  document.getElementById('macro-carb-slider').addEventListener('change', (e) => {
+    state.profile.carbBias = parseInt(e.target.value, 10) / 100;
+    saveState(state);
+    render();
+    showToast('Proporção de carboidratos e gorduras atualizada!');
+  });
+
+  document.getElementById('macro-cycle-intensity').addEventListener('change', (e) => {
+    state.profile.macroCycleIntensity = e.target.value;
+    saveState(state);
+    render();
+    showToast('Intensidade do ciclo atualizada!');
+  });
+
+  document.getElementById('macro-reset-btn').addEventListener('click', () => {
+    const defaultGoal = GOALS[state.profile.goal] || GOALS.recomp;
+    state.profile.proteinPerKg = defaultGoal.proteinPerKg;
+    state.profile.carbBias = 0.59;
+    state.profile.macroCycleIntensity = 'moderate';
+    saveState(state);
+    render();
+    showToast('Macros restaurados para o padrão do objetivo.');
+  });
 }
 
 function renderWorkoutTab(selectedDay) {
@@ -541,6 +615,11 @@ function renderProfileTab(todayLog, selectedDay) {
           </select>
         </div>
 
+        <div class="field full" id="weekly-loss-field" style="display: ${p.goal === 'cut' ? 'flex' : 'none'};">
+          <label for="prof-weekly-loss">Meta de Perda Semanal (kg/semana) · Déficit: -<span id="weekly-loss-kcal">${Math.round((p.weeklyLossKg ?? 0.5) * 1100)}</span> kcal/dia</label>
+          <input id="prof-weekly-loss" type="number" step="0.05" min="0.1" max="1.2" value="${p.weeklyLossKg ?? 0.5}" />
+        </div>
+
         <div class="field full">
           <button class="btn-primary" type="submit">Aplicar e Recalcular Tudo</button>
         </div>
@@ -578,8 +657,24 @@ function renderProfileTab(todayLog, selectedDay) {
     });
   });
 
+  const goalSelect = document.getElementById('prof-goal');
+  const weeklyLossField = document.getElementById('weekly-loss-field');
+  const weeklyLossInput = document.getElementById('prof-weekly-loss');
+  const weeklyLossKcal = document.getElementById('weekly-loss-kcal');
+
+  goalSelect.addEventListener('change', () => {
+    weeklyLossField.style.display = goalSelect.value === 'cut' ? 'flex' : 'none';
+  });
+
+  weeklyLossInput.addEventListener('input', () => {
+    const val = Math.max(0, parseFloat(weeklyLossInput.value) || 0);
+    weeklyLossKcal.textContent = Math.round(val * 1100);
+  });
+
   document.getElementById('profile-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    const nextGoal = goalSelect.value;
+    const nextWeeklyLoss = Math.min(1.2, Math.max(0.1, parseFloat(weeklyLossInput.value) || 0.5));
     state.profile = {
       ...state.profile,
       sex: selectedSex,
@@ -588,7 +683,8 @@ function renderProfileTab(todayLog, selectedDay) {
       weightKg: parseFloat(document.getElementById('prof-weight').value),
       stepGoal: parseInt(document.getElementById('prof-steps-goal').value, 10),
       activity: document.getElementById('prof-activity').value,
-      goal: document.getElementById('prof-goal').value,
+      goal: nextGoal,
+      weeklyLossKg: nextWeeklyLoss,
     };
     state = upsertTodayLog(state, {
       weightKg: state.profile.weightKg,
@@ -597,7 +693,7 @@ function renderProfileTab(todayLog, selectedDay) {
     });
     saveState(state);
     render();
-    showToast('Perfil salvo! TMB, GET, dieta e treino atualizados.');
+    showToast('Perfil salvo! TMB, GET, perda semanal e dieta atualizados.');
   });
 
   document.getElementById('reset-demo-btn').addEventListener('click', () => {
