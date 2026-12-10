@@ -54,7 +54,7 @@ function getTodayLog() {
     state.logs.find((l) => l.date === today) || {
       date: today,
       weightKg: state.profile.weightKg,
-      steps: 8000,
+      steps: state.todaySteps ?? 0,
       cycleType: WEEKLY_CYCLE_TEMPLATE[new Date().getDay()].type,
       workoutDone: false,
     }
@@ -115,8 +115,9 @@ function renderHomeTab(snap, todayLog, selectedDay) {
   const maxMacro = Math.max(snap.macros.protein, snap.macros.carbs, snap.macros.fats, 1);
 
   mainFeed.innerHTML = `
-    <!-- Card 1: TMB & GET Hero -->
-    <section class="card">
+    <div id="metabolic-sentinel" class="sticky-sentinel" aria-hidden="true"></div>
+    <!-- Card 1: TMB & GET Hero (Fica fixo no topo ao scrollar) -->
+    <section id="metabolic-sticky-card" class="card metabolic-sticky-card">
       <div class="card-header">
         <div class="card-title-group">
           <span class="card-eyebrow">Metabolismo · ${selectedDay.dayName}</span>
@@ -129,24 +130,43 @@ function renderHomeTab(snap, todayLog, selectedDay) {
         <div class="kpi-box">
           <span class="kpi-label">TMB (Basal)</span>
           <div>
-            <span class="kpi-value">${snap.tmb}</span>
+            <span class="kpi-value">${snap.isConfigured ? snap.tmb : '--'}</span>
             <span class="kpi-unit">kcal</span>
           </div>
-          <span class="kpi-sub">Energia em repouso absoluto</span>
+          <span class="kpi-sub">${snap.isConfigured ? 'Energia em repouso absoluto' : 'Preencha seu perfil'}</span>
         </div>
 
         <div class="kpi-box">
           <span class="kpi-label">GET (Total Hoje)</span>
           <div>
-            <span class="kpi-value">${snap.get}</span>
+            <span class="kpi-value">${snap.isConfigured ? snap.get : '--'}</span>
             <span class="kpi-unit">kcal</span>
           </div>
           <span class="kpi-sub">
-            Base ${snap.baseGet} + <span class="kpi-highlight">+${snap.stepsKcal} passos</span>
+            ${snap.isConfigured ? `Base ${snap.baseGet} + <span class="kpi-highlight">+${snap.stepsKcal} passos</span>` : 'Aguardando medidas'}
           </span>
         </div>
       </div>
     </section>
+
+    ${
+      !snap.isConfigured
+        ? `
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="card-eyebrow">Comece do zero</span>
+          <h2 class="card-title">Configure suas medidas</h2>
+        </div>
+      </div>
+      <p class="list-row-sub" style="margin: 0 0 14px 0;">
+        Informe sua idade, altura, peso e objetivo na aba Perfil para liberar o cálculo de TMB, GET, dieta e ciclo de carboidratos.
+      </p>
+      <button id="go-profile-btn" class="btn-primary" type="button">Preencher Perfil Agora</button>
+    </section>
+    `
+        : ''
+    }
 
     <!-- Card 2: Passos Diários (NEAT Dinâmico) -->
     <section class="card">
@@ -242,6 +262,27 @@ function renderHomeTab(snap, todayLog, selectedDay) {
       </div>
     </section>
   `;
+
+  const goProfileBtn = document.getElementById('go-profile-btn');
+  if (goProfileBtn) {
+    goProfileBtn.addEventListener('click', () => {
+      activeTab = 'profile';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  const sentinel = document.getElementById('metabolic-sentinel');
+  const stickyCard = document.getElementById('metabolic-sticky-card');
+  if (sentinel && stickyCard && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        stickyCard.classList.toggle('is-stuck', !entry.isIntersecting);
+      },
+      { rootMargin: '-68px 0px 0px 0px', threshold: 0 }
+    );
+    observer.observe(sentinel);
+  }
 
   const stepsInput = document.getElementById('steps-number-input');
   const stepsSlider = document.getElementById('steps-slider');
@@ -491,7 +532,7 @@ function renderChartsTab(todayLog, selectedDay) {
       <form id="checkin-form" class="form-grid">
         <div class="field">
           <label for="checkin-weight">Peso hoje (kg)</label>
-          <input id="checkin-weight" type="number" step="0.1" min="30" max="250" value="${todayLog.weightKg}" required />
+          <input id="checkin-weight" type="number" step="0.1" min="30" max="250" value="${todayLog.weightKg ?? ''}" placeholder="Ex: 74.5" required />
         </div>
         <div class="field">
           <label for="checkin-steps">Passos hoje</label>
@@ -579,22 +620,22 @@ function renderProfileTab(todayLog, selectedDay) {
 
         <div class="field">
           <label for="prof-age">Idade (anos)</label>
-          <input id="prof-age" type="number" min="14" max="99" value="${p.age}" required />
+          <input id="prof-age" type="number" min="14" max="99" value="${p.age ?? ''}" placeholder="Ex: 28" required />
         </div>
 
         <div class="field">
           <label for="prof-height">Altura (cm)</label>
-          <input id="prof-height" type="number" min="120" max="230" value="${p.heightCm}" required />
+          <input id="prof-height" type="number" min="120" max="230" value="${p.heightCm ?? ''}" placeholder="Ex: 175" required />
         </div>
 
         <div class="field">
           <label for="prof-weight">Peso Atual (kg)</label>
-          <input id="prof-weight" type="number" step="0.1" min="30" max="250" value="${p.weightKg}" required />
+          <input id="prof-weight" type="number" step="0.1" min="30" max="250" value="${p.weightKg ?? ''}" placeholder="Ex: 74.5" required />
         </div>
 
         <div class="field">
           <label for="prof-steps-goal">Meta de Passos</label>
-          <input id="prof-steps-goal" type="number" step="500" min="2000" max="30000" value="${p.stepGoal}" required />
+          <input id="prof-steps-goal" type="number" step="500" min="2000" max="30000" value="${p.stepGoal ?? 9000}" required />
         </div>
 
         <div class="field full">
@@ -623,36 +664,10 @@ function renderProfileTab(todayLog, selectedDay) {
         <div class="field full">
           <button class="btn-primary" type="submit">Aplicar e Recalcular Tudo</button>
         </div>
-      </form>
-    </section>
-
-    <section class="card">
-      <div class="card-header">
-        <div class="card-title-group">
-          <span class="card-eyebrow">Identidade Visual</span>
-          <h2 class="card-title">Marca & Paleta LNutri</h2>
+        <div class="field full">
+          <button id="reset-demo-btn" class="btn-secondary" type="button">Zerar perfil e histórico</button>
         </div>
-        <span class="brand-logo-badge" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-            <path d="M9.2 7.2v13.6c0 2.1 1.7 3.8 3.8 3.8h2.2" stroke="#F8FAFC" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M12.4 23.4c-1-7.2 4.2-12.6 13.4-13.2-5.2 3.8-9.6 8.2-13.4 13.2z" fill="#6EE7B7"/>
-            <path d="M13.2 24.4c3.8-5 8-9.6 12.8-13.6-.2 8.4-5.6 14.2-12.8 13.6z" fill="#059669"/>
-          </svg>
-        </span>
-      </div>
-      <p class="list-row-sub" style="margin: 0 0 12px 0;">
-        <strong>LNutri</strong> une precisão metabólica e leveza orgânica com tipografia <strong>Plus Jakarta Sans</strong> + <strong>Inter</strong>.
-      </p>
-      <div class="swatch-row">
-        <div class="swatch"><div class="swatch-color" style="background: var(--brand-primary);"></div><span class="swatch-name">Nutri</span></div>
-        <div class="swatch"><div class="swatch-color" style="background: var(--accent-secondary);"></div><span class="swatch-name">Índigo</span></div>
-        <div class="swatch"><div class="swatch-color" style="background: var(--accent-primary);"></div><span class="swatch-name">Coral</span></div>
-        <div class="swatch"><div class="swatch-color" style="background: var(--color-fats);"></div><span class="swatch-name">Âmbar</span></div>
-        <div class="swatch"><div class="swatch-color" style="background: var(--bg-canvas);"></div><span class="swatch-name">Canvas</span></div>
-      </div>
-      <div style="margin-top: 16px;">
-        <button id="reset-demo-btn" class="btn-secondary" type="button">Restaurar dados iniciais</button>
-      </div>
+      </form>
     </section>
   `;
 

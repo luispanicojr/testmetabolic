@@ -313,6 +313,52 @@ body {
   color: var(--color-steps);
 }
 
+/* --- Sticky TMB & GET Focus Card (Página Hoje) --- */
+.sticky-sentinel {
+  height: 1px;
+  margin-bottom: -16px;
+  pointer-events: none;
+}
+
+.metabolic-sticky-card {
+  position: sticky;
+  top: calc(var(--header-height) + env(safe-area-inset-top) + 8px);
+  z-index: 25;
+  transition: padding 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out), background-color 0.2s ease;
+}
+
+.metabolic-sticky-card.is-stuck {
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-md);
+}
+
+.metabolic-sticky-card.is-stuck .card-header {
+  margin-bottom: var(--space-2);
+}
+
+.metabolic-sticky-card.is-stuck .card-eyebrow,
+.metabolic-sticky-card.is-stuck .kpi-sub {
+  display: none;
+}
+
+.metabolic-sticky-card.is-stuck .card-title {
+  font-size: var(--text-sm);
+}
+
+.metabolic-sticky-card.is-stuck .kpi-box {
+  padding: var(--space-2) var(--space-3);
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.metabolic-sticky-card.is-stuck .kpi-value {
+  font-size: var(--text-lg);
+}
+
 /* --- Hero KPI Grid (TMB & GET) --- */
 .kpi-grid {
   display: grid;

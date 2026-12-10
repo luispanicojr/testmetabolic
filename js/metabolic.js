@@ -174,6 +174,14 @@ export const WORKOUT_LIBRARY = {
   },
 };
 
+export function isProfileComplete(profile) {
+  return (
+    Number(profile?.age) > 0 &&
+    Number(profile?.heightCm) > 0 &&
+    Number(profile?.weightKg) > 0
+  );
+}
+
 /**
  * Calcula a Taxa Metabólica Basal (Mifflin-St Jeor)
  */
@@ -195,18 +203,42 @@ export function calculateStepsCalories(steps, weightKg) {
  * Calcula todos os indicadores metabólicos e metas do dia
  */
 export function calculateMetabolicSnapshot(profile, dailySteps, cycleType = 'moderate') {
-  const tmb = calculateTMB(profile);
   const activity = ACTIVITY_PROFILES[profile.activity] || ACTIVITY_PROFILES.moderate;
   const goal = GOALS[profile.goal] || GOALS.recomp;
+  const proteinPerKg = Math.min(3.2, Math.max(1.0, Number(profile.proteinPerKg ?? goal.proteinPerKg)));
+  const baseCarbBias = Math.min(0.80, Math.max(0.20, Number(profile.carbBias ?? 0.59)));
+  const weeklyLossKg = profile.goal === 'cut' ? Math.max(0, Number(profile.weeklyLossKg ?? 0.5)) : 0;
+  const dailyDeficitKcal = Math.round(weeklyLossKg * 1100);
+
+  if (!isProfileComplete(profile)) {
+    return {
+      isConfigured: false,
+      tmb: 0,
+      baseGet: 0,
+      stepsKcal: 0,
+      get: 0,
+      weeklyLossKg,
+      dailyDeficitKcal,
+      baseTargetCalories: 0,
+      targetCalories: 0,
+      proteinPerKg,
+      carbBias: baseCarbBias,
+      macros: { protein: 0, carbs: 0, fats: 0 },
+      waterLiters: '0.0',
+      cycleLabel: 'Aguardando perfil',
+      cycleType,
+      activityLabel: activity.label,
+      goalLabel: goal.label,
+    };
+  }
+
+  const tmb = calculateTMB(profile);
 
   const baseGet = Math.round(tmb * activity.multiplier);
   const stepsKcal = calculateStepsCalories(dailySteps, profile.weightKg);
   const get = baseGet + stepsKcal;
 
   // Ajuste pelo objetivo + perda semanal em kg (1 kg ≈ 7700 kcal -> 1100 kcal/dia por kg/semana)
-  const weeklyLossKg = profile.goal === 'cut' ? Math.max(0, Number(profile.weeklyLossKg ?? 0.5)) : 0;
-  const dailyDeficitKcal = Math.round(weeklyLossKg * 1100);
-
   let baseTargetCalories;
   if (profile.goal === 'cut') {
     baseTargetCalories = Math.max(1100, get - dailyDeficitKcal);
@@ -222,9 +254,6 @@ export function calculateMetabolicSnapshot(profile, dailySteps, cycleType = 'mod
     intense: 0.18,
   };
   const cycleAmp = cycleIntensityMap[profile.macroCycleIntensity || 'moderate'] ?? 0.12;
-
-  // Preferência base de carboidratos vs gorduras nas calorias não-proteicas (padrão 0.59 = ~40% carbo / 28% gord)
-  const baseCarbBias = Math.min(0.80, Math.max(0.20, Number(profile.carbBias ?? 0.59)));
 
   const cycleAdjustments = {
     high: {
@@ -247,7 +276,6 @@ export function calculateMetabolicSnapshot(profile, dailySteps, cycleType = 'mod
   const targetCalories = Math.max(1000, Math.round(baseTargetCalories * cycle.calFactor));
 
   // Proteína ajustável (g/kg) ou padrão do objetivo
-  const proteinPerKg = Math.min(3.2, Math.max(1.0, Number(profile.proteinPerKg ?? goal.proteinPerKg)));
   const proteinGrams = Math.round(profile.weightKg * proteinPerKg);
   const proteinKcal = proteinGrams * 4;
 
@@ -264,6 +292,7 @@ export function calculateMetabolicSnapshot(profile, dailySteps, cycleType = 'mod
   const waterMl = Math.round(profile.weightKg * 35 + (dailySteps / 5000) * 250);
 
   return {
+    isConfigured: true,
     tmb,
     baseGet,
     stepsKcal,

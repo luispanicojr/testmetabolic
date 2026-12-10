@@ -1,11 +1,10 @@
 /**
- * PULSO FIT — Persistência Local (LocalStorage) e Histórico de Evolução
+ * LNutri — Persistência Local (LocalStorage) e Histórico de Evolução
  */
 
-import { calculateMetabolicSnapshot } from './metabolic.js';
+import { calculateMetabolicSnapshot, isProfileComplete } from './metabolic.js';
 
-const STORAGE_KEY = 'lnutri_state_v1';
-const LEGACY_STORAGE_KEY = 'pulso_fit_state_v1';
+const STORAGE_KEY = 'lnutri_state_v2';
 
 function formatISODate(date) {
   const y = date.getFullYear();
@@ -18,73 +17,33 @@ export function getTodayISO() {
   return formatISODate(new Date());
 }
 
-function createInitialLogs(profile) {
-  const logs = [];
-  const today = new Date();
-  const baseWeight = profile.weightKg;
-
-  // 10 dias iniciais realistas para visualização imediata da evolução nos gráficos
-  const sampleOffsets = [
-    { daysAgo: 9, weightDelta: 1.2, steps: 6400, cycle: 'high' },
-    { daysAgo: 8, weightDelta: 1.1, steps: 7200, cycle: 'moderate' },
-    { daysAgo: 7, weightDelta: 0.9, steps: 5100, cycle: 'low' },
-    { daysAgo: 6, weightDelta: 0.9, steps: 8900, cycle: 'high' },
-    { daysAgo: 5, weightDelta: 0.7, steps: 9600, cycle: 'moderate' },
-    { daysAgo: 4, weightDelta: 0.6, steps: 7800, cycle: 'moderate' },
-    { daysAgo: 3, weightDelta: 0.4, steps: 4800, cycle: 'low' },
-    { daysAgo: 2, weightDelta: 0.3, steps: 10400, cycle: 'high' },
-    { daysAgo: 1, weightDelta: 0.1, steps: 8600, cycle: 'moderate' },
-    { daysAgo: 0, weightDelta: 0.0, steps: 8200, cycle: 'moderate' },
-  ];
-
-  for (const item of sampleOffsets) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - item.daysAgo);
-    const w = Number((baseWeight + item.weightDelta).toFixed(1));
-    const snap = calculateMetabolicSnapshot({ ...profile, weightKg: w }, item.steps, item.cycle);
-    logs.push({
-      date: formatISODate(d),
-      weightKg: w,
-      steps: item.steps,
-      tmb: snap.tmb,
-      get: snap.get,
-      targetCalories: snap.targetCalories,
-      cycleType: item.cycle,
-      workoutDone: item.daysAgo > 0,
-    });
-  }
-
-  return logs;
-}
-
 export function getDefaultState() {
-  const defaultProfile = {
-    name: 'Você',
-    sex: 'male',
-    age: 29,
-    heightCm: 176,
-    weightKg: 78.5,
-    activity: 'moderate',
-    goal: 'cut',
-    weeklyLossKg: 0.5,
-    proteinPerKg: 2.1,
-    carbBias: 0.59,
-    macroCycleIntensity: 'moderate',
-    stepGoal: 9000,
-  };
-
   return {
     theme: 'light',
-    profile: defaultProfile,
+    profile: {
+      name: '',
+      sex: 'male',
+      age: null,
+      heightCm: null,
+      weightKg: null,
+      activity: 'moderate',
+      goal: 'cut',
+      weeklyLossKg: 0.5,
+      proteinPerKg: 2.1,
+      carbBias: 0.59,
+      macroCycleIntensity: 'moderate',
+      stepGoal: 9000,
+    },
     selectedDayIndex: new Date().getDay(),
+    todaySteps: 0,
     completedWorkouts: {},
-    logs: createInitialLogs(defaultProfile),
+    logs: [],
   };
 }
 
 export function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       const fresh = getDefaultState();
       saveState(fresh);
@@ -110,18 +69,30 @@ export function saveState(state) {
 
 export function upsertTodayLog(state, { weightKg, steps, cycleType, workoutDone }) {
   const today = getTodayISO();
+  const nextWeight = weightKg !== undefined ? weightKg : state.profile.weightKg;
   const updatedProfile = {
     ...state.profile,
-    weightKg: weightKg ?? state.profile.weightKg,
+    weightKg: nextWeight,
   };
 
-  const snap = calculateMetabolicSnapshot(updatedProfile, steps, cycleType);
+  const cleanSteps = Math.max(0, Math.round(Number(steps) || 0));
+
+  // Se o perfil ainda não está completo, apenas salva os passos do dia sem gerar registro biométrico incompleto
+  if (!isProfileComplete(updatedProfile)) {
+    return {
+      ...state,
+      profile: updatedProfile,
+      todaySteps: cleanSteps,
+    };
+  }
+
+  const snap = calculateMetabolicSnapshot(updatedProfile, cleanSteps, cycleType);
   const existingIdx = state.logs.findIndex((l) => l.date === today);
 
   const entry = {
     date: today,
-    weightKg: Number(updatedProfile.weightKg.toFixed(1)),
-    steps: Math.max(0, Math.round(steps)),
+    weightKg: Number(Number(updatedProfile.weightKg).toFixed(1)),
+    steps: cleanSteps,
     tmb: snap.tmb,
     get: snap.get,
     targetCalories: snap.targetCalories,
@@ -145,6 +116,7 @@ export function upsertTodayLog(state, { weightKg, steps, cycleType, workoutDone 
   return {
     ...state,
     profile: updatedProfile,
+    todaySteps: cleanSteps,
     logs: nextLogs,
   };
 }

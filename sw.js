@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lnutri-v1';
+const CACHE_NAME = 'lnutri-v2';
 const ASSETS = [
   './',
   './index.html',
