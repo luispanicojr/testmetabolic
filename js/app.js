@@ -65,6 +65,97 @@ function getSelectedCycleDay() {
   return WEEKLY_CYCLE_TEMPLATE[state.selectedDayIndex] || WEEKLY_CYCLE_TEMPLATE[1];
 }
 
+function buildReportText() {
+  const p = state.profile;
+  const todayLog = getTodayLog();
+  const selectedDay = getSelectedCycleDay();
+  const snap = calculateMetabolicSnapshot(p, todayLog.steps, selectedDay.type);
+  const diet = generateDietPlan(snap);
+  const workout = WORKOUT_LIBRARY[selectedDay.workoutId];
+  const today = getTodayISO();
+
+  const lines = [
+    '====================================================',
+    'LNutri — RELATORIO COMPLETO',
+    `Gerado em: ${new Date().toLocaleString('pt-BR')}`,
+    '====================================================',
+    '',
+    '1. PERFIL E MEDIDAS',
+    `Sexo: ${p.sex === 'female' ? 'Feminino' : 'Masculino'}`,
+    `Idade: ${p.age ?? 'Nao informado'} anos`,
+    `Altura: ${p.heightCm ?? 'Nao informado'} cm`,
+    `Peso Atual: ${p.weightKg ?? 'Nao informado'} kg`,
+    `Perfil de Atividade: ${snap.activityLabel}`,
+    `Objetivo: ${snap.goalLabel}`,
+    ...(p.goal === 'cut'
+      ? [`Meta de Perda Semanal: ${snap.weeklyLossKg} kg/semana (-${snap.dailyDeficitKcal} kcal/dia)`]
+      : []),
+    `Meta de Passos Diarios: ${p.stepGoal ?? 9000}`,
+    '',
+    `2. CALCULOS METABOLICOS (${selectedDay.dayName} - ${selectedDay.label})`,
+  ];
+
+  if (snap.isConfigured) {
+    lines.push(
+      `TMB (Taxa Metabolica Basal): ${snap.tmb} kcal`,
+      `GET Base (Perfil): ${snap.baseGet} kcal`,
+      `Passos Hoje: ${todayLog.steps} (+${snap.stepsKcal} kcal)`,
+      `GET Total Hoje: ${snap.get} kcal`,
+      `Meta Calorica do Dia: ${snap.targetCalories} kcal`,
+      `Hidratacao Recomendada: ${snap.waterLiters} L`,
+      '',
+      '3. MACRONUTRIENTES E CICLO DE CARBOIDRATOS',
+      `Proteina (${snap.proteinPerKg.toFixed(1)} g/kg): ${snap.macros.protein}g`,
+      `Carboidratos: ${snap.macros.carbs}g`,
+      `Gorduras: ${snap.macros.fats}g`,
+      `Balanco Carbo/Gordura: ${Math.round(snap.carbBias * 100)}% / ${100 - Math.round(snap.carbBias * 100)}%`,
+      `Intensidade do Ciclo: ${p.macroCycleIntensity || 'moderate'}`,
+      '',
+      '4. DIETA DO DIA',
+      diet.summary,
+      ...diet.meals.map((m) => `- ${m.time} ${m.name} (${m.macros}): ${m.foods}`)
+    );
+  } else {
+    lines.push('Perfil ainda nao preenchido completamente para calculo de TMB, GET e dieta.');
+  }
+
+  lines.push(
+    '',
+    `5. TREINO SUGERIDO (${selectedDay.dayName})`,
+    `${workout.title} (${workout.duration} - ${workout.intensity})`,
+    `Foco: ${workout.focus}`,
+    ...workout.exercises.map((ex, idx) => {
+      const done = Boolean(state.completedWorkouts[`${today}_${workout.id}_ex_${idx}`]);
+      return `- [${done ? 'x' : ' '}] ${ex.name}: ${ex.sets} (Descanso: ${ex.rest})`;
+    }),
+    '',
+    '6. HISTORICO DE EVOLUCAO',
+    ...(state.logs.length > 0
+      ? state.logs.map(
+          (l) =>
+            `${l.date} | Peso: ${l.weightKg} kg | Passos: ${l.steps} | TMB: ${l.tmb} kcal | GET: ${l.get} kcal | Meta: ${l.targetCalories} kcal | Ciclo: ${l.cycleType}`
+        )
+      : ['Nenhum registro salvo no historico ate o momento.']),
+    ''
+  );
+
+  return lines.join('\n');
+}
+
+function downloadReportTxt() {
+  const content = buildReportText();
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `lnutri-relatorio-${getTodayISO()}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Relatório .txt gerado com sucesso!');
+}
+
 function updateStepsAndRecalculate(nextSteps) {
   const cleanSteps = Math.max(0, Math.min(50000, Number(nextSteps) || 0));
   const selectedDay = getSelectedCycleDay();
@@ -580,7 +671,22 @@ function renderChartsTab(todayLog, selectedDay) {
         <span><i class="legend-dot" style="background: var(--color-steps);"></i>TMB (Basal)</span>
       </div>
     </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="card-eyebrow">Backup & Relatório</span>
+          <h2 class="card-title">Exportar Dados</h2>
+        </div>
+      </div>
+      <p class="list-row-sub" style="margin: 0 0 12px 0;">
+        Gere um arquivo <strong>.txt</strong> com seu perfil, TMB, GET, passos, ciclo, dieta, treino e todo o histórico de evolução.
+      </p>
+      <button id="export-txt-charts-btn" class="btn-primary" type="button">Gerar arquivo .txt completo</button>
+    </section>
   `;
+
+  document.getElementById('export-txt-charts-btn').addEventListener('click', downloadReportTxt);
 
   document.getElementById('checkin-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -665,6 +771,9 @@ function renderProfileTab(todayLog, selectedDay) {
           <button class="btn-primary" type="submit">Aplicar e Recalcular Tudo</button>
         </div>
         <div class="field full">
+          <button id="export-txt-profile-btn" class="btn-secondary" type="button">Gerar arquivo .txt completo</button>
+        </div>
+        <div class="field full">
           <button id="reset-demo-btn" class="btn-secondary" type="button">Zerar perfil e histórico</button>
         </div>
       </form>
@@ -717,6 +826,8 @@ function renderProfileTab(todayLog, selectedDay) {
     render();
     showToast('Perfil salvo! TMB, GET, perda semanal e dieta atualizados.');
   });
+
+  document.getElementById('export-txt-profile-btn').addEventListener('click', downloadReportTxt);
 
   document.getElementById('reset-demo-btn').addEventListener('click', () => {
     state = getDefaultState();
